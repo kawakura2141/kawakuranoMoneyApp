@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>お金管理アプリ</title>
+  <style>
+    /* 全体の基本設定 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background-color: #f4f6f9;
+      color: #333333;
+      line-height: 1.6;
+      padding: 16px;
+      max-width: 480px;
+      /* スマホでもPCでも見やすい幅に制限 */
+      margin: 0 auto;
+    }
+
+    /* 各セクションのカード化 */
+    body>div {
+      background-color: #ffffff;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    /* 見出し */
+    h2 {
+      font-size: 16px;
+      color: #555555;
+      border-bottom: 1px solid #eeeeee;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+    }
+
+    /* 現在の残高表示エリアの強調 */
+    #nowPassBook,
+    #nowSaving {
+      font-size: 26px;
+      font-weight: bold;
+      color: #1a73e8;
+      text-align: right;
+      padding: 8px 4px;
+      margin-bottom: 16px;
+      background-color: #f8fafd;
+      border-radius: 8px;
+      padding-right: 12px;
+    }
+
+    #nowSaving {
+      margin-bottom: 0;
+      color: #0d904f;
+      /* 貯金は緑系で区別 */
+    }
+
+    /* ラベルテキスト */
+    p {
+      font-size: 13px;
+      font-weight: bold;
+      color: #444444;
+      margin-bottom: 6px;
+    }
+
+    /* 入力欄・セレクトボックス（スマホで押しやすいサイズ） */
+    input[type="date"],
+    input[type="number"],
+    select {
+      width: 100%;
+      height: 44px;
+      padding: 8px 12px;
+      font-size: 16px;
+      /* 16px以上にすることでiPhoneでの自動ズームを防止 */
+      border: 1px solid #cccccc;
+      border-radius: 8px;
+      background-color: #ffffff;
+      margin-bottom: 8px;
+      appearance: none;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
+    }
+
+    /* 送信ボタン */
+    button {
+      width: 100%;
+      height: 46px;
+      margin-top: 8px;
+      background-color: #1a73e8;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button:active {
+      background-color: #1557b0;
+    }
+
+    /* 支出ボタンは少し色を変えて誤操作防止 */
+    #paymentRun {
+      background-color: #d93025;
+    }
+
+    #paymentRun:active {
+      background-color: #a50e0e;
+    }
+
+    /* 貯金ボタン */
+    #savingRun {
+      background-color: #0d904f;
+    }
+
+    #savingRun:active {
+      background-color: #096b3a;
+    }
+
+    /* 初期設定ダイアログ */
+    dialog {
+      width: 90%;
+      max-width: 400px;
+      margin: auto;
+      padding: 24px;
+      border: none;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    dialog::backdrop {
+      background-color: rgba(0, 0, 0, 0.5);
+    }
+
+    dialog p {
+      margin-top: 10px;
+    }
+
+    /* 不要な<br>の余白を調整 */
+    br {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div>
+    <!--各項目の金額を表示-->
+    <h2>現在の通帳残高</h2>
+    <div id="nowPassBook">・・・</div>
+
+    <h2>現在の貯金残高</h2>
+    <div id="nowSaving">・・・</div>
+  </div>
+
+  <div>
+    <!--給料の入力ゾーン-->
+    <h2>給料入力ゾーン</h2>
+    <p>給料日を入力してください</p>
+    <input type="date" id="payday">
+    <br>
+    <p>金額を入力してください</p>
+    <input type="number" id="payslip">
+    <br>
+    <button id="payslipRun">送信</button>
+  </div>
+
+  <div>
+    <!--支出の入力ゾーン-->
+    <h2>支出入力ゾーン</h2>
+    <p>入力日を選択してください</p>
+    <input type="date" id="paymentDate">
+    <br>
+    <p>支出額を入れてください</p>
+    <input type="number" id="payment">
+    <br>
+    <button id="paymentRun">送信</button>
+  </div>
+
+  <div>
+    <!--貯金管理ゾーン-->
+    <h2>貯金管理ゾーン</h2>
+    <p>入力日を選択してください</p>
+    <input type="date" id="savingDay">
+    <br>
+    <p>金額を入力してください</p>
+    <input type="number" id="saving">
+    <br>
+    <select id="savingSelect">
+      <option value="in">入金</option>
+      <option value="out">出金</option>
+    </select>
+    <br>
+    <button id="savingRun">送信</button>
+
+  </div>
+
+  <dialog id="setupMoneyMenu">
+    <h2>初めて使用しますか？</h2>
+    <p>以下に情報を入力してお金管理の準備をします。</p>
+
+    <p>現在の通帳の金額を入れてください</p>
+    <input type="number" id="setupPayslip">
+    <br>
+    <p>現在の貯金残高を入れてください</p>
+    <input type="number" id="setupSaving">
+    <br>
+    <br>
+    <button id="setupMoneyRun">初期設定を完了します</button>
+  </dialog>
+
+  <script>
+    //共通id
+        const nowPassBook = document.getElementById("nowPassBook");
+        const nowSaving = document.getElementById("nowSaving");
+
+        //起動時にスプシのデータを読み込む
+        document.addEventListener('DOMContentLoaded', () => {
+          google.script.run
+            .withSuccessHandler((result) => {
+              //各項目の金額ゾーンに取得したデータを表示
+              if(result.payslip === null || result.saving === null){
+                nowPassBook.style.whiteSpace = "pre-wrap";
+                nowSaving.style.whiteSpace = "pre-wrap";
+                nowPassBook.textContent = `何もない場所で\n右クリックを3回押して`;
+                nowSaving.textContent = `初期設定を行ってください！\n(!--PC操作限定です--!)`;
+
+                return;
+              }
+              nowPassBook.textContent = `${result.payslip} 円`;
+              nowSaving.textContent = `${result.saving} 円`;
+            })
+            .withFailureHandler((err) => {
+              console.error('失敗:', err);
+            })
+            .startLoad();
+        })
+
+
+        //初期設定の画面を表示
+        const setupPayslip = document.getElementById('setupPayslip');
+        const setupSaving = document.getElementById('setupSaving');
+        const setupMoneyRun = document.getElementById('setupMoneyRun');
+
+        document.addEventListener('click', (event) => {
+          // event.button === 0 は左クリック（clickイベントは基本左クリックのみ反応）
+          if (event.detail === 3) {
+            document.getElementById('setupMoneyMenu').showModal();
+          }
+        });
+
+        setupMoneyRun.addEventListener('click', () => {
+          //inputから値を取得
+          const setupPayslipVal = Number(setupPayslip.value);
+          const setupSavingVal = Number(setupSaving.value);
+
+          //入力がなかったときの強制終了処理
+          if(setupPayslip.value === "" || setupSaving.value === ""){
+            alert("情報を入力してください！");
+            return;
+          }
+          
+          google.script.run
+            .withSuccessHandler((res) => {
+              alert("初期設定が完了しました!");
+              //各項目の金額ゾーンに取得したデータを表示
+              nowPassBook.textContent = `${res.firstPayslip} 円`;
+              nowSaving.textContent = `${res.firstSaving} 円`;
+
+              //モーダルを閉じる
+              document.getElementById('setupMoneyMenu').close();
+              
+              //入力内容をリセットする
+              setupPayslip.value = "";
+              setupSaving.value = "";
+            })
+            .withFailureHandler((err) => {
+              alert('エラー: ' + err.message);
+              //モーダルを閉じる
+              document.getElementById('setupMoneyMenu').close();
+            })
+            .setup(setupPayslipVal, setupSavingVal); // 引数を渡してGAS側のsetup関数を実行
+        
+          
+        });
+
+
+        //収入の入力
+        const payday = document.getElementById('payday');
+        const payslip = document.getElementById('payslip');
+        const payslipRun = document.getElementById('payslipRun')
+
+        payslipRun.addEventListener('click', () => {
+
+        const paydayVal = payday.value;
+        const payslipVal = Number(payslip.value);
+
+        //入力がなかったときの強制終了処理
+        if(!payday.value || !payslip.value){
+            alert("情報を入力してください！");
+            return;
+          }
+
+        google.script.run
+            .withSuccessHandler((res) => {
+              //各項目の金額ゾーンに取得したデータを表示
+              nowPassBook.textContent = `${res} 円`;
+
+              alert("入力が完了しました！");
+
+              //入力内容をリセットする
+              payday.value = "";
+              payslip.value = "";
+            })
+            .withFailureHandler((err) => {
+              alert('エラー: ' + err.message);
+            })
+            .writerPayslip(paydayVal, payslipVal); // 引数を渡してGAS側のsetup関数を実行
+        });
+
+
+        //支出の入力
+        const paymentDate = document.getElementById('paymentDate');
+        const payment = document.getElementById('payment');
+        const paymentRun = document.getElementById('paymentRun');
+
+        paymentRun.addEventListener('click', () => {
+          const paymentDateVal = paymentDate.value;
+          const paymentVal = Number(payment.value);
+
+          //入力がなかったときの強制終了処理
+          if(!paymentDate.value || !payment.value){
+            alert("情報を入力してください！");
+            return;
+          }
+
+          google.script.run
+            .withSuccessHandler((res) => {
+              //各項目の金額ゾーンに取得したデータを表示
+              nowPassBook.textContent = `${res} 円`;
+
+              alert("入力が完了しました！");
+              
+              //入力内容をリセットする
+              paymentDate.value = "";
+              payment.value = "";
+            })
+            .withFailureHandler((err) => {
+              alert('エラー: ' + err.message);
+            })
+            .writerpayExpenditure(paymentDateVal, paymentVal); // 引数を渡してGAS側のsetup関数を実行
+
+        });
+
+
+        //貯金管理
+        const savingDay = document.getElementById('savingDay');
+        const saving = document.getElementById('saving');
+        const savingSelect = document.getElementById('savingSelect');
+        const savingRun = document.getElementById('savingRun');
+
+        savingRun.addEventListener('click', () => {
+          const savingDayVal = savingDay.value;
+          const savingVal = Number(saving.value);
+          const savingSelectVal = savingSelect.value;
+
+          //入力がなかったときの強制終了処理
+          if(!savingDay.value || !saving.value){
+            alert("情報を入力してください！");
+            return;
+          }
+
+          google.script.run
+            .withSuccessHandler((res) => {
+              //各項目の金額ゾーンに取得したデータを表示
+              nowSaving.textContent = `${res} 円`;
+
+              alert("入力が完了しました！");
+
+              //入力内容をリセットする
+              savingDay.value = "";
+              saving.value = "";
+            })
+            .withFailureHandler((err) => {
+              alert('エラー: ' + err.message);
+            })
+            .writerSaving(savingDayVal, savingVal, savingSelectVal); // 引数を渡してGAS側のsetup関数を実行
+        });
+
+  </script>
+</body>
+
+</html>
