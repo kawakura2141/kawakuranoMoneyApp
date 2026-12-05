@@ -1,0 +1,2 @@
+# kawanoMoneyApp
+GAS上で動作させる超シンプルなお金管理のWebアプリです
